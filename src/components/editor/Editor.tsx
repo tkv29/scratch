@@ -1813,6 +1813,43 @@ export function Editor({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [handleAddLink, editor]);
 
+  // Keyboard shortcut for Cmd+Shift+V to paste without styling
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "v") {
+        const target = e.target as HTMLElement;
+        const isInEditor = target.closest(".ProseMirror");
+        if (isInEditor && editor) {
+          e.preventDefault();
+          navigator.clipboard.readText().then((text) => {
+            const plain = text
+              .replace(/^#{1,6}\s+/gm, "")
+              .replace(/\*\*\*(.*?)\*\*\*/gs, "$1")
+              .replace(/\*\*(.*?)\*\*/gs, "$1")
+              .replace(/\*(.*?)\*/gs, "$1")
+              .replace(/_{3}(.*?)_{3}/gs, "$1")
+              .replace(/_{2}(.*?)_{2}/gs, "$1")
+              .replace(/_(.*?)_/gs, "$1")
+              .replace(/~~(.*?)~~/gs, "$1")
+              .replace(/`{3}[\s\S]*?`{3}/g, (m) =>
+                m.replace(/^```[^\n]*\n?/, "").replace(/\n?```$/, ""),
+              )
+              .replace(/`([^`]+)`/g, "$1")
+              .replace(/^>\s+/gm, "")
+              .replace(/^[-*+]\s+/gm, "")
+              .replace(/^\d+\.\s+/gm, "");
+            const { from, to } = editor.state.selection;
+            editor.view.dispatch(
+              editor.state.tr.insertText(plain, from, to),
+            );
+          });
+        }
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [editor]);
+
   // Keyboard shortcut for Cmd+Shift+C to open copy menu
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
